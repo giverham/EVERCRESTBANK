@@ -14,29 +14,6 @@ const fadeUp = {
 };
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
-  const handlePasswordUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwMessage(null);
-    if (newPassword.length < 8) {
-      setPwMessage({ text: 'Password must be at least 8 characters.', type: 'error' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwMessage({ text: 'Passwords do not match.', type: 'error' });
-      return;
-    }
-    setPwSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      setPwMessage({ text: error.message, type: 'error' });
-    } else {
-      setPwMessage({ text: 'Password updated successfully.', type: 'success' });
-      setNewPassword('');
-      setConfirmPassword('');
-    }
-    setPwSaving(false);
-  };
-
   return (
     <button
       onClick={onClick}
@@ -48,29 +25,6 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
 }
 
 function SettingRow({ label, desc, children }: { label: string; desc?: string; children: React.ReactNode }) {
-  const handlePasswordUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwMessage(null);
-    if (newPassword.length < 8) {
-      setPwMessage({ text: 'Password must be at least 8 characters.', type: 'error' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwMessage({ text: 'Passwords do not match.', type: 'error' });
-      return;
-    }
-    setPwSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      setPwMessage({ text: error.message, type: 'error' });
-    } else {
-      setPwMessage({ text: 'Password updated successfully.', type: 'success' });
-      setNewPassword('');
-      setConfirmPassword('');
-    }
-    setPwSaving(false);
-  };
-
   return (
     <div className="flex items-center justify-between py-4 border-b border-secondary-100 dark:border-secondary-800 last:border-0">
       <div>
