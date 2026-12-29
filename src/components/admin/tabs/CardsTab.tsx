@@ -3,6 +3,7 @@ import { supabaseAdmin as supabase } from "../../../lib/supabase";
 import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { CreditCard, Plus } from "lucide-react";
+import { recordAdminAudit } from "../../../utils/auditLog";
 export function CardsTab({ customerId }: { customerId: string }) {
   const [cards, setCards] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +27,7 @@ export function CardsTab({ customerId }: { customerId: string }) {
         .update(editingCard)
         .eq("id", editingCard.id);
       if (!error) {
+        await recordAdminAudit('update_card', 'card', editingCard.id, { status: editingCard.status });
         setEditingCard(null);
         fetchCards();
       } else {
@@ -36,6 +38,7 @@ export function CardsTab({ customerId }: { customerId: string }) {
         .from("cards")
         .insert([{ ...editingCard, customer_id: customerId }]);
       if (!error) {
+        await recordAdminAudit('create_card', 'card', customerId, { type: editingCard.type });
         setEditingCard(null);
         fetchCards();
       } else {
@@ -46,6 +49,7 @@ export function CardsTab({ customerId }: { customerId: string }) {
   const handleDelete = async (id: string) => {
     if (window.confirm("Are you sure you want to delete this card?")) {
       await supabase.from("cards").delete().eq("id", id);
+      await recordAdminAudit('delete_card', 'card', id, { customer_id: customerId });
       fetchCards();
     }
   };

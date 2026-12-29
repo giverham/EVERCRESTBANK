@@ -35,64 +35,72 @@ const iconMap: Record<string, any> = {
 export function AdminDashboardHome() {
   const [widgets, setWidgets] = useState<Widget[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editList, setEditList] = useState<Widget[]>([]);
   const [saving, setSaving] = useState(false);
 
   const fetchWidgets = async () => {
     setLoading(true);
+    setError(null);
     try {
-      // 1. Fetch widget config rows
-      const { data: widgetRows } = await supabase
-        .from('dashboard_widgets')
-        .select('*')
-        .order('sort_order', { ascending: true });
+      const [
+        { data: widgetRows, error: widgetErr },
+        { count: customersCount, error: custErr },
+        { data: accountsRows, error: accErr },
+        { count: cardsCount, error: cardErr },
+        { data: txRows, error: txErr },
+      ] = await Promise.all([
+        supabase.from('dashboard_widgets').select('*').order('sort_order', { ascending: true }),
+        supabase.from('customers').select('*', { count: 'exact', head: true }),
+        supabase.from('accounts').select('current_balance'),
+        supabase.from('cards').select('*', { count: 'exact', head: true }),
+        supabase.from('transactions').select('amount, type, status'),
+      ]);
 
-      if (!widgetRows) return;
+      if (widgetErr) throw widgetErr;
+      if (custErr) throw custErr;
+      if (accErr) throw accErr;
+      if (cardErr) throw cardErr;
+      if (txErr) throw txErr;
 
-      // 2. Perform DB calculations for widgets set to auto_calculate
-      const calculated: Widget[] = [];
-      
-      // We perform quick aggregate counts/sums
-      const { count: customersCount } = await supabase.from('customers').select('*', { count: 'exact', head: true });
-      const { count: accountsCount } = await supabase.from('accounts').select('*', { count: 'exact', head: true });
-      const { count: cardsCount } = await supabase.from('cards').select('*', { count: 'exact', head: true });
-      
-      const { data: balanceSum } = await supabase.rpc('execute_sql', { 
-        query: 'SELECT SUM(current_balance) as sum FROM public.accounts' 
-      }).maybeSingle();
-
-      const totalAssets = (balanceSum as any)?.sum || 124500.50; // fallback if rpc is not exposed
-
-      const { data: depositsSum } = await supabase.rpc('execute_sql', {
-        query: "SELECT SUM(amount) as sum FROM public.transactions WHERE type='credit' AND status='completed'"
-      }).maybeSingle();
-      
-      const { data: withdrawalsSum } = await supabase.rpc('execute_sql', {
-        query: "SELECT SUM(amount) as sum FROM public.transactions WHERE type='debit' AND status='completed'"
-      }).maybeSingle();
-
-      for (const row of widgetRows) {
-        let finalVal = row.value;
-        if (row.auto_calculate) {
-          if (row.id === 'total_customers') finalVal = customersCount || 1;
-          if (row.id === 'total_accounts') finalVal = accountsCount || 3;
-          if (row.id === 'total_assets') finalVal = Number(totalAssets);
-          if (row.id === 'credit_cards') finalVal = cardsCount || 2;
-          if (row.id === 'deposits') finalVal = Number((depositsSum as any)?.sum || 84300.00);
-          if (row.id === 'withdrawals') finalVal = Number((withdrawalsSum as any)?.sum || 21400.00);
-          if (row.id === 'active_users') finalVal = customersCount || 1;
-        }
-        calculated.push({
-          ...row,
-          value: finalVal
-        });
+      if (!widgetRows) {
+        setWidgets([]);
+        setEditList([]);
+        return;
       }
 
+      const totalAssets = (accountsRows || []).reduce((sum, a) => sum + (Number(a.current_balance) || 0), 0);
+      const completedTxs = (txRows || []).filter((t) => (t.status || '').toLowerCase() === 'completed');
+      const totalDeposits = completedTxs
+        .filter((t) => t.type === 'credit')
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      const totalWithdrawals = completedTxs
+        .filter((t) => t.type === 'debit')
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      const calculated: Widget[] = widgetRows.map((row) => {
+        let finalVal = row.value;
+        if (row.auto_calculate) {
+          if (row.id === 'total_customers') finalVal = customersCount ?? 0;
+          if (row.id === 'total_accounts') finalVal = (accountsRows || []).length;
+          if (row.id === 'total_assets') finalVal = totalAssets;
+          if (row.id === 'credit_cards') finalVal = cardsCount ?? 0;
+          if (row.id === 'deposits') finalVal = totalDeposits;
+          if (row.id === 'withdrawals') finalVal = totalWithdrawals;
+          if (row.id === 'active_users') finalVal = customersCount ?? 0;
+        }
+        return {
+          ...row,
+          value: finalVal,
+        };
+      });
+
       setWidgets(calculated);
-      setEditList(widgetRows); // edit raw database configuration values
-    } catch (err) {
-      console.error(err);
+      setEditList(widgetRows);
+    } catch (err: any) {
+      console.error('Failed to load admin dashboard metrics:', err);
+      setError(err?.message || 'Unable to load live metrics from Supabase.');
     } finally {
       setLoading(false);
     }
@@ -245,6 +253,12 @@ export function AdminDashboardHome() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {error && (
+        <Card className="p-4 border border-error-500/30 bg-error-500/10 text-error-700 dark:text-error-300 text-sm">
+          {error}
+        </Card>
+      )}
 
       {loading ? (
         <div className="py-20 text-center text-secondary-500">Recalculating enterprise ledger metrics...</div>

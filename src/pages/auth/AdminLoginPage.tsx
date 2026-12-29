@@ -119,7 +119,7 @@ export function AdminLoginPage() {
           </div>
 
           <div className="mt-6 text-center">
-            <LinkButton to="/login" variant="ghost" size="sm" className="!text-secondary-600 dark:!text-secondary-400">
+            <LinkButton to="/login" variant="ghost" size="sm" className="!text-secondary-200 hover:!text-white hover:!bg-white/10">
               ← Customer Login
             </LinkButton>
           </div>

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Save, Database, Type, Image, Phone, Navigation, Settings2, Check } from 'lucide-react';
+import { Save, Database, Type, Image, Phone, Navigation, Settings2, Check, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { siteConfig } from '../../config/siteConfig';
+import { useWebsite } from '../../context/WebsiteContext';
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -15,20 +15,68 @@ const fieldClass = 'input-premium';
 const labelClass = 'block text-sm font-medium text-secondary-700 dark:text-secondary-300 mb-1.5';
 
 export function AdminCMSPage() {
-  const [bankName, setBankName] = useState(siteConfig.bankName);
-  const [tagline, setTagline] = useState(siteConfig.tagline);
-  const [heroTitle, setHeroTitle] = useState(siteConfig.heroBanner.title);
-  const [heroSubtitle, setHeroSubtitle] = useState(siteConfig.heroBanner.subtitle);
-  const [heroCta, setHeroCta] = useState(siteConfig.heroBanner.ctaPrimary);
-  const [phone, setPhone] = useState(siteConfig.contact.phone);
-  const [email, setEmail] = useState(siteConfig.contact.email);
-  const [address, setAddress] = useState(siteConfig.contact.address);
-  const [hours, setHours] = useState(siteConfig.contact.hours);
+  const { settings, updateSettings, updateCMSSection } = useWebsite();
+  const [bankName, setBankName] = useState(settings.bankName);
+  const [tagline, setTagline] = useState(settings.tagline);
+  const [heroTitle, setHeroTitle] = useState(settings.heroBanner.title);
+  const [heroSubtitle, setHeroSubtitle] = useState(settings.heroBanner.subtitle);
+  const [heroCta, setHeroCta] = useState(settings.heroBanner.ctaPrimary);
+  const [phone, setPhone] = useState(settings.contact.phone);
+  const [email, setEmail] = useState(settings.contact.email);
+  const [address, setAddress] = useState(settings.contact.address);
+  const [hours, setHours] = useState(settings.contact.hours);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  useEffect(() => {
+    setBankName(settings.bankName || '');
+    setTagline(settings.tagline || '');
+    setHeroTitle(settings.heroBanner?.title || '');
+    setHeroSubtitle(settings.heroBanner?.subtitle || '');
+    setHeroCta(settings.heroBanner?.ctaPrimary || '');
+    setPhone(settings.contact?.phone || '');
+    setEmail(settings.contact?.email || '');
+    setAddress(settings.contact?.address || '');
+    setHours(settings.contact?.hours || '');
+  }, [settings]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaved(false);
+    setSaveError(null);
+    try {
+      const [settingsOk, cmsOk] = await Promise.all([
+        updateSettings({
+          bankName,
+          tagline,
+          contact: {
+            phone,
+            email,
+            address,
+            hours,
+            mapEmbed: settings.contact?.mapEmbed || '',
+          },
+        }),
+        updateCMSSection('homepage_hero', {
+          ...settings.heroBanner,
+          title: heroTitle,
+          subtitle: heroSubtitle,
+          ctaPrimary: heroCta,
+        }),
+      ]);
+
+      if (settingsOk && cmsOk) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      } else {
+        setSaveError('Failed to save one or more CMS sections to Supabase.');
+      }
+    } catch (err: any) {
+      setSaveError(err?.message || 'Error saving CMS changes.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -41,10 +89,17 @@ export function AdminCMSPage() {
           </div>
           <p className="text-secondary-500 dark:text-secondary-400">Manage all public-facing website content.</p>
         </div>
-        <Button variant="accent" onClick={handleSave}>
-          {saved ? <><Check className="w-4 h-4" /> Saved!</> : <><Save className="w-4 h-4" /> Save Changes</>}
+        <Button variant="accent" onClick={handleSave} disabled={saving}>
+          {saved ? <><Check className="w-4 h-4" /> Saved!</> : saving ? 'Saving...' : <><Save className="w-4 h-4" /> Save Changes</>}
         </Button>
       </motion.div>
+
+      {saveError && (
+        <Card className="p-4 border border-error-500/30 bg-error-500/10 text-error-600 dark:text-error-300 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          {saveError}
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Bank Identity */}
@@ -84,7 +139,7 @@ export function AdminCMSPage() {
               <h3 className="text-lg font-bold text-primary-900 dark:text-white">Navigation Menu</h3>
             </div>
             <div className="space-y-2">
-              {siteConfig.navigation.map((nav, i) => (
+              {settings.navigation.map((nav, i) => (
                 <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-secondary-50 dark:bg-secondary-800/50">
                   <Type className="w-4 h-4 text-secondary-400" />
                   <span className="text-sm font-medium text-secondary-700 dark:text-secondary-300 flex-1">{nav.label}</span>
@@ -117,7 +172,7 @@ export function AdminCMSPage() {
         <Card className="p-6">
           <h3 className="text-lg font-bold text-primary-900 dark:text-white mb-4">Footer Navigation Sections</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {Object.entries(siteConfig.footerNavigation).map(([key, items]) => (
+            {Object.entries(settings.footerNavigation).map(([key, items]) => (
               <div key={key} className="p-4 rounded-xl bg-secondary-50 dark:bg-secondary-800/50">
                 <p className="text-xs font-bold uppercase tracking-wider text-accent-600 dark:text-accent-400 mb-2">{key}</p>
                 <ul className="space-y-1">

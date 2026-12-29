@@ -3,6 +3,7 @@ import { supabaseAdmin as supabase } from "../../../lib/supabase";
 import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { Wallet, Plus } from "lucide-react";
+import { recordAdminAudit } from "../../../utils/auditLog";
 export function AccountsTab({ customerId }: { customerId: string }) {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +27,11 @@ export function AccountsTab({ customerId }: { customerId: string }) {
         .update(editingAccount)
         .eq("id", editingAccount.id);
       if (!error) {
+        await recordAdminAudit('update_account', 'account', editingAccount.id, {
+          current_balance: editingAccount.current_balance,
+          available_balance: editingAccount.available_balance,
+          status: editingAccount.status,
+        });
         setEditingAccount(null);
         fetchAccounts();
       } else {
@@ -34,8 +40,12 @@ export function AccountsTab({ customerId }: { customerId: string }) {
     } else {
       /* Insert new */ const { error } = await supabase
         .from("accounts")
-        .insert([{ ...editingAccount, customer_id: customerId }]);
+        .insert([{ ...editingAccount, id: `acc-${Date.now()}`, customer_id: customerId }]);
       if (!error) {
+        await recordAdminAudit('create_account', 'account', customerId, {
+          type: editingAccount.type,
+          current_balance: editingAccount.current_balance,
+        });
         setEditingAccount(null);
         fetchAccounts();
       } else {
@@ -46,6 +56,7 @@ export function AccountsTab({ customerId }: { customerId: string }) {
   const handleDelete = async (id: string) => {
     if (window.confirm("Are you sure you want to delete this account?")) {
       await supabase.from("accounts").delete().eq("id", id);
+      await recordAdminAudit('delete_account', 'account', id, { customer_id: customerId });
       fetchAccounts();
     }
   };
