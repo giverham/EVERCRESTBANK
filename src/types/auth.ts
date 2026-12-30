@@ -32,6 +32,8 @@ export interface LoginCredentials {
 
 export interface AuthContextValue extends AuthState {
   login: (credentials: LoginCredentials, role: UserRole) => Promise<{ success: boolean; error?: string }>;
+  sendEmailOtp: (identifier: string) => Promise<{ success: boolean; email?: string; error?: string }>;
+  verifyEmailOtp: (email: string, token: string, role: UserRole) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   supabaseClient: any;
 }

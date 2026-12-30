@@ -2,18 +2,29 @@ import { useState, useEffect } from "react";
 import { supabaseAdmin as supabase } from "../../../lib/supabase";
 import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
-import { Bell, Plus } from "lucide-react";
+import { Bell, Plus, AlertCircle } from "lucide-react";
 export function NotificationsTab({ customerId }: { customerId: string }) {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [editingNotif, setEditingNotif] = useState<any>(null);
   const fetchNotifications = async () => {
-    const { data } = await supabase
+    setError(null);
+    const { data, error: fetchErr } = await supabase
       .from("notifications")
       .select("*")
       .eq("customer_id", customerId)
       .order("date", { ascending: false });
-    if (data) setNotifications(data);
+    if (fetchErr) {
+      setError(
+        fetchErr.code === "42703"
+          ? "The Supabase 'notifications' table is missing the 'customer_id' column. Add 'customer_id uuid' in Supabase to enable per-customer notifications."
+          : fetchErr.message
+      );
+      setNotifications([]);
+    } else if (data) {
+      setNotifications(data);
+    }
     setLoading(false);
   };
   useEffect(() => {
@@ -70,6 +81,12 @@ export function NotificationsTab({ customerId }: { customerId: string }) {
           <Plus className="w-4 h-4 mr-2" /> Add Notification{" "}
         </Button>{" "}
       </div>{" "}
+      {error && (
+        <div className="p-4 rounded-xl border border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300 text-sm flex items-center gap-2">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
       {editingNotif ? (
         <Card className="p-6">
           {" "}

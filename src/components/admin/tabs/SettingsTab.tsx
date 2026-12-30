@@ -8,8 +8,8 @@ export function SettingsTab({ customerId }: { customerId: string }) {
   const [customer, setCustomer] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [status, setStatus] = useState("Active");
   const [twoFactor, setTwoFactor] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -51,29 +51,38 @@ export function SettingsTab({ customerId }: { customerId: string }) {
 
       if (dbError) throw dbError;
 
-      // 2. Sync credentials with Auth if needed
-      const authPayload: any = {};
-      if (email !== customer.email) authPayload.email = email;
-      if (password) authPayload.password = password;
-
-      if (Object.keys(authPayload).length > 0) {
-        try {
-          const { error: authError } = await supabase.auth.admin.updateUserById(customerId, authPayload);
-          if (authError) {
-            console.warn("Auth sync skipped or requires service key:", authError.message);
-          }
-        } catch (err) {
-          console.warn("Direct Auth sync bypassed");
-        }
-      }
-
-      setMessage({ text: "Security configurations updated and synchronized successfully.", type: 'success' });
-      setPassword("");
+      const emailChanged = email !== customer.email;
+      setMessage({
+        text: emailChanged
+          ? "Security settings saved. Note: changing the Supabase Auth login email requires the Supabase Dashboard or a server-side admin endpoint."
+          : "Security settings updated and synchronized successfully.",
+        type: 'success'
+      });
       fetchCustomerSecurity();
     } catch (err: any) {
       setMessage({ text: "Error saving security: " + err.message, type: 'error' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendPasswordReset = async () => {
+    if (!email) {
+      setMessage({ text: "Enter a valid customer email address first.", type: 'error' });
+      return;
+    }
+    setSendingReset(true);
+    setMessage(null);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+      setMessage({ text: `Password reset email sent to ${email} via Supabase Auth.`, type: 'success' });
+    } catch (err: any) {
+      setMessage({ text: "Error sending password reset: " + err.message, type: 'error' });
+    } finally {
+      setSendingReset(false);
     }
   };
 
@@ -114,15 +123,21 @@ export function SettingsTab({ customerId }: { customerId: string }) {
 
           <div>
             <label className="block text-sm font-semibold text-secondary-700 dark:text-secondary-300 mb-2">
-              Reset Customer Password
+              Supabase Password Reset
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-premium"
-              placeholder="Enter new password directly"
-            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleSendPasswordReset}
+              disabled={sendingReset}
+              className="w-full justify-center"
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${sendingReset ? 'animate-spin' : ''}`} />
+              {sendingReset ? "Sending Reset Link..." : "Send Password Reset Email"}
+            </Button>
+            <p className="text-xs text-secondary-500 mt-1.5">
+              Uses Supabase Auth securely (direct password overrides require the Supabase Dashboard or server-side service role).
+            </p>
           </div>
 
           <div>

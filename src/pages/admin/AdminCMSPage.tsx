@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Save, Database, Type, Image, Phone, Navigation, Settings2, Check } from 'lucide-react';
+import { Save, Database, Type, Image, Phone, Navigation, Settings2, Check, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { siteConfig } from '../../config/siteConfig';
+import { useWebsite } from '../../context/WebsiteContext';
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -15,20 +16,67 @@ const fieldClass = 'input-premium';
 const labelClass = 'block text-sm font-medium text-secondary-700 dark:text-secondary-300 mb-1.5';
 
 export function AdminCMSPage() {
-  const [bankName, setBankName] = useState(siteConfig.bankName);
-  const [tagline, setTagline] = useState(siteConfig.tagline);
-  const [heroTitle, setHeroTitle] = useState(siteConfig.heroBanner.title);
-  const [heroSubtitle, setHeroSubtitle] = useState(siteConfig.heroBanner.subtitle);
-  const [heroCta, setHeroCta] = useState(siteConfig.heroBanner.ctaPrimary);
-  const [phone, setPhone] = useState(siteConfig.contact.phone);
-  const [email, setEmail] = useState(siteConfig.contact.email);
-  const [address, setAddress] = useState(siteConfig.contact.address);
-  const [hours, setHours] = useState(siteConfig.contact.hours);
+  const { settings, updateSettings, updateCMSSection } = useWebsite();
+  const [bankName, setBankName] = useState(settings.bankName);
+  const [tagline, setTagline] = useState(settings.tagline);
+  const [heroTitle, setHeroTitle] = useState(settings.heroBanner.title);
+  const [heroSubtitle, setHeroSubtitle] = useState(settings.heroBanner.subtitle);
+  const [heroCta, setHeroCta] = useState(settings.heroBanner.ctaPrimary);
+  const [phone, setPhone] = useState(settings.contact.phone);
+  const [email, setEmail] = useState(settings.contact.email);
+  const [address, setAddress] = useState(settings.contact.address);
+  const [hours, setHours] = useState(settings.contact.hours);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  useEffect(() => {
+    setBankName(settings.bankName || '');
+    setTagline(settings.tagline || '');
+    setHeroTitle(settings.heroBanner?.title || '');
+    setHeroSubtitle(settings.heroBanner?.subtitle || '');
+    setHeroCta(settings.heroBanner?.ctaPrimary || '');
+    setPhone(settings.contact?.phone || '');
+    setEmail(settings.contact?.email || '');
+    setAddress(settings.contact?.address || '');
+    setHours(settings.contact?.hours || '');
+  }, [settings]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaved(false);
+    setSaveError(null);
+    try {
+      const [settingsOk, cmsOk] = await Promise.all([
+        updateSettings({
+          bankName,
+          tagline,
+          contact: {
+            phone,
+            email,
+            address,
+            hours,
+            mapEmbed: settings.contact?.mapEmbed || '',
+          },
+        }),
+        updateCMSSection('homepage_hero', {
+          ...settings.heroBanner,
+          title: heroTitle,
+          subtitle: heroSubtitle,
+          ctaPrimary: heroCta,
+        }),
+      ]);
+      if (settingsOk && cmsOk) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      } else {
+        setSaveError('Failed to save one or more CMS sections to Supabase.');
+      }
+    } catch (err: any) {
+      setSaveError(err?.message || 'Error saving CMS changes.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -39,12 +87,18 @@ export function AdminCMSPage() {
             <Database className="w-7 h-7 text-accent-500" />
             <h1 className="text-3xl font-serif font-bold text-primary-900 dark:text-white">Website CMS</h1>
           </div>
-          <p className="text-secondary-500 dark:text-secondary-400">Manage all public-facing website content.</p>
+          <p className="text-secondary-500 dark:text-secondary-400">Manage all public-facing website content (synced live with Supabase).</p>
         </div>
-        <Button variant="accent" onClick={handleSave}>
-          {saved ? <><Check className="w-4 h-4" /> Saved!</> : <><Save className="w-4 h-4" /> Save Changes</>}
+        <Button variant="accent" onClick={handleSave} disabled={saving}>
+          {saving ? 'Saving...' : saved ? <><Check className="w-4 h-4" /> Saved!</> : <><Save className="w-4 h-4" /> Save Changes</>}
         </Button>
       </motion.div>
+
+      {saveError && (
+        <div className="p-3 rounded-xl bg-error-500/10 border border-error-500/20 text-error-600 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" /> {saveError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Bank Identity */}
