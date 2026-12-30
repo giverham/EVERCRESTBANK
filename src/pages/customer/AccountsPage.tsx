@@ -44,9 +44,14 @@ export function AccountsPage() {
           title="Your Accounts"
           subtitle="Manage and view details for all your Evercrest accounts."
         />
-        <Button variant="accent" onClick={() => setShowMsg((s) => !s)}>
-          <Plus className="w-4 h-4" /> Open New Account
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => navigate('/dashboard/external-accounts')}>
+            <Building2 className="w-4 h-4 mr-1.5" /> Link External Bank Account for Transactions
+          </Button>
+          <Button variant="accent" onClick={() => setShowMsg((s) => !s)}>
+            <Plus className="w-4 h-4" /> Open New Account
+          </Button>
+        </div>
       </div>
 
       {showMsg && (

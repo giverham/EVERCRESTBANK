@@ -26,3 +26,5 @@ scratch/
 .bolt/
 .vercel
 .env*
+*.tsbuildinfo
+pnpm-lock.yaml

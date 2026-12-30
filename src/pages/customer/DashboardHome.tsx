@@ -130,13 +130,6 @@ export function DashboardHome() {
 
   return (
     <div className="space-y-8">
-      <SectionHeading
-        center={false}
-        eyebrow="Overview"
-        title="Dashboard"
-        subtitle="A real-time snapshot of your secure accounts and dynamic balance trends."
-      />
-
       {/* Account Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {accounts.map((acc, i) => {

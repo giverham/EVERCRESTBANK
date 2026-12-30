@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, 
   Settings,
   Database, Menu, X, LogOut, Moon, Sun, ChevronDown, PanelLeftClose, PanelLeft,
-  Globe
+  Globe, Building2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -17,6 +17,7 @@ const navSections = [
     items: [
       { label: 'Dashboard', href: '/admin-giver/dashboard', icon: LayoutDashboard },
       { label: 'Customers', href: '/admin-giver/dashboard/customers', icon: Users },
+      { label: 'External Banks', href: '/admin-giver/dashboard/external-banks', icon: Building2 },
     ],
   },
   {

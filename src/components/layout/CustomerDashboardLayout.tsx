@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Wallet, ArrowLeftRight, CreditCard, FileText,
-  User, Settings, Menu, X, LogOut, Moon, Sun, ChevronDown,
+  User, Settings, Menu, X, LogOut, Moon, Sun, ChevronDown, Building2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,6 +12,7 @@ import { siteConfig } from '../../config/siteConfig';
 const navItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Accounts', href: '/dashboard/accounts', icon: Wallet },
+  { label: 'External Banks', href: '/dashboard/external-accounts', icon: Building2 },
   { label: 'Transactions', href: '/dashboard/transactions', icon: ArrowLeftRight },
   { label: 'Cards', href: '/dashboard/cards', icon: CreditCard },
   { label: 'Statements', href: '/dashboard/statements', icon: FileText },

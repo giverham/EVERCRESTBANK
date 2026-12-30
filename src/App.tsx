@@ -36,10 +36,12 @@ import { CardsPage } from './pages/customer/CardsPage';
 import { StatementsPage } from './pages/customer/StatementsPage';
 import { ProfilePage } from './pages/customer/ProfilePage';
 import { SettingsPage } from './pages/customer/SettingsPage';
+import { ExternalAccountsPage } from './pages/customer/ExternalAccountsPage';
 
 // Admin dashboard pages
 import { AdminDashboardHome } from './pages/admin/AdminDashboardHome';
 import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
+import { AdminExternalBanksPage } from './pages/admin/AdminExternalBanksPage';
 import { AdminCMSPage } from './pages/admin/AdminCMSPage';
 import { AdminSettingsWrapper } from './pages/admin/AdminSettingsWrapper';
 import WebsiteSettings from './pages/admin/WebsiteSettings';
@@ -96,6 +98,7 @@ const router = createBrowserRouter([
           { index: true, element: <DashboardHome /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:id', element: <AccountDetailsPage /> },
+          { path: 'external-accounts', element: <ExternalAccountsPage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'cards', element: <CardsPage /> },
           { path: 'statements', element: <StatementsPage /> },
@@ -119,6 +122,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <AdminDashboardHome /> },
           { path: 'customers', element: <AdminCustomersPage /> },
+          { path: 'external-banks', element: <AdminExternalBanksPage /> },
           { path: 'cms', element: <AdminCMSPage /> },
           { path: 'website-settings', element: <WebsiteSettings /> },
           { path: 'settings', element: <AdminSettingsWrapper /> },

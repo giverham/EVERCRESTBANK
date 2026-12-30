@@ -141,8 +141,7 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
           table: targetTable,
           filter: `id=eq.${user.id}`
         },
-        async (payload) => {
-          console.log('Realtime profile change received:', payload);
+        async () => {
           const { data: { session } } = await supabaseClient.auth.getSession();
           if (session && session.user) {
             const freshProfile = await fetchUserProfile(session.user);
