@@ -14,6 +14,17 @@ export interface Account {
   is_fixed_savings?: boolean;
   is_investment?: boolean;
   status?: string;
+  is_joint?: boolean;
+  joint_holder_name?: string | null;
+  joint_account_name?: string | null;
+  is_hidden?: boolean;
+  maturity_date?: string | null;
+  projected_maturity_balance?: number | null;
+  projected_maturity_date?: string | null;
+  restriction_status?: string | null;
+  restriction_reason?: string | null;
+  restriction_start_at?: string | null;
+  restriction_end_at?: string | null;
 }
 
 export interface Transaction {

@@ -66,7 +66,7 @@ export function CustomerManagementConsole({ customerId, onClose }: CustomerManag
       case 'statements': return <StatementsTab customerId={customerId} />;
       case 'notifications': return <NotificationsTab customerId={customerId} />;
       case 'analytics': return <AnalyticsTab customerId={customerId} />;
-      case 'settings': return <SettingsTab customerId={customerId} />;
+      case 'settings': return <SettingsTab customerId={customerId} onUpdate={fetchCustomer} />;
       default: return null;
     }
   };

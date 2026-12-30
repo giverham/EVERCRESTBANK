@@ -68,6 +68,8 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
         accountNumber: account?.number,
         routingNumber: account?.routing,
         accountType: account?.name,
+        memberSince: customerData.member_since || undefined,
+        status: customerData.status || 'Active',
       };
     }
 
@@ -200,6 +202,16 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
             };
           }
 
+          if (role === 'customer' && profile.status && ['locked', 'suspended'].includes(profile.status.toLowerCase())) {
+            const msg = `Your account access is currently ${profile.status}. Please contact Evercrest Bank support.`;
+            try { sessionStorage.setItem('evercrest_login_error', msg); } catch {}
+            await supabaseClient.auth.signOut();
+            return {
+              success: false,
+              error: msg,
+            };
+          }
+
           setUser(profile);
           setToken(data.session.access_token);
           return { success: true };
@@ -273,6 +285,16 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
             return {
               success: false,
               error: `This account does not have ${role} access. Please use the correct login portal.`,
+            };
+          }
+
+          if (role === 'customer' && profile.status && ['locked', 'suspended'].includes(profile.status.toLowerCase())) {
+            const msg = `Your account access is currently ${profile.status}. Please contact Evercrest Bank support.`;
+            try { sessionStorage.setItem('evercrest_login_error', msg); } catch {}
+            await supabaseClient.auth.signOut();
+            return {
+              success: false,
+              error: msg,
             };
           }
           setUser(profile);

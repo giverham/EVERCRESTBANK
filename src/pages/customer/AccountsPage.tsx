@@ -5,10 +5,11 @@ import { Eye, EyeOff, Plus, ArrowUpRight, ArrowDownRight, MessageSquare, X, Buil
 import { Card, SectionHeading } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatTransactionDate } from '../../utils/formatters';
 import { getEffectiveRestriction, formatRestrictionDate } from '../../utils/restrictions';
 import type { Account, Transaction } from '../../types/banking';
 import { useSupabaseData } from '../../hooks/useSupabaseData';
+import { useAuth } from '../../context/AuthContext';
 import { calculateAccountBalances } from '../../utils/calculations';
 
 const fadeUp = {
@@ -18,6 +19,7 @@ const fadeUp = {
 };
 
 export function AccountsPage() {
+  const { user } = useAuth();
   const { data: accounts } = useSupabaseData<Account>('accounts');
   const { data: transactions } = useSupabaseData<Transaction>('transactions');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
@@ -66,10 +68,14 @@ export function AccountsPage() {
       )}
 
       <div className="space-y-6">
-        {accounts.map((acc, i) => {
+        {accounts.filter((acc) => !acc.is_hidden).map((acc, i) => {
           const isHidden = hidden[acc.id];
-          const accTx = transactions.filter(t => t.account_id === acc.id).slice(0, 3);
+          const accTx = transactions
+            .filter(t => t.account_id === acc.id)
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+            .slice(0, 3);
           const { current, pending, available } = calculateAccountBalances(acc, transactions);
+          const isInvestmentAcc = acc.type === 'Investment' || !!acc.is_investment;
           
           return (
             <motion.div key={acc.id} {...fadeUp} transition={{ ...fadeUp.transition, delay: i * 0.1 }}>
@@ -80,6 +86,9 @@ export function AccountsPage() {
                       <div className="flex flex-wrap items-center gap-2 mb-2">
                         <Badge variant="accent">{acc.type}</Badge>
                         <Badge variant="neutral" className="bg-white/10 text-white border border-white/20">{acc.currency}</Badge>
+                        {acc.is_joint && (
+                          <Badge variant="accent" className="bg-accent-500/30 text-accent-100 border border-accent-300/40">Joint Account</Badge>
+                        )}
                         {acc.is_fixed_savings && (
                           <Badge variant="warning" className="bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">🏦 Fixed Savings</Badge>
                         )}
@@ -89,7 +98,7 @@ export function AccountsPage() {
                         {(() => {
                           const eff = getEffectiveRestriction(acc);
                           if (eff.isRestricted) {
-                            return <Badge variant="error" className="bg-red-500/20 text-red-200 border border-red-400/40">🔒 {eff.statusLabel}</Badge>;
+                            return <Badge variant="error" className="bg-red-500/20 text-red-200 border border-red-400/40">🔒 {isInvestmentAcc ? 'LOCKED INVESTMENT' : eff.statusLabel}</Badge>;
                           }
                           if (eff.isScheduled) {
                             return <Badge variant="warning" className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/40">🕒 {eff.statusLabel}</Badge>;
@@ -97,7 +106,14 @@ export function AccountsPage() {
                           return null;
                         })()}
                       </div>
-                      <h3 className="font-serif text-xl font-bold">{acc.name}</h3>
+                      <h3 className="font-serif text-xl font-bold">
+                        {acc.is_joint && acc.joint_account_name ? acc.joint_account_name : acc.name}
+                      </h3>
+                      {acc.is_joint && acc.joint_holder_name && (
+                        <p className="text-xs text-secondary-200 mt-1">
+                          Joint Holders: {user ? `${user.firstName} ${user.lastName}` : 'Primary Holder'} &amp; {acc.joint_holder_name}
+                        </p>
+                      )}
                     </div>
                     <div className="text-left md:text-right">
                       {acc.is_fixed_savings ? (
@@ -122,18 +138,36 @@ export function AccountsPage() {
 
                 {(() => {
                   const eff = getEffectiveRestriction(acc);
-                  if (!eff.isRestricted && !eff.isScheduled) return null;
+                  const hasProjection = isInvestmentAcc && (acc.projected_maturity_balance != null || acc.projected_maturity_date);
+                  if (!eff.isRestricted && !eff.isScheduled && !hasProjection) return null;
                   return (
-                    <div className="px-6 py-3 bg-error-500/10 border-b border-error-500/20 text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className={`px-6 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-3 ${
+                      eff.isRestricted
+                        ? 'bg-error-500/10 border-error-500/20'
+                        : 'bg-accent-500/10 border-accent-500/20'
+                    }`}>
                       <div className="space-y-0.5">
-                        <p className="font-bold text-error-700 dark:text-error-300">
-                          {eff.isScheduled ? `Scheduled Restriction: ${eff.statusLabel}` : `Account ${eff.statusLabel}`}
-                        </p>
+                        {eff.isRestricted || eff.isScheduled ? (
+                          <p className="font-bold text-error-700 dark:text-error-300">
+                            {isInvestmentAcc
+                              ? (eff.isScheduled ? 'Scheduled Investment Lock' : 'Investment Account Locked')
+                              : (eff.isScheduled ? `Scheduled Restriction: ${eff.statusLabel}` : `Account ${eff.statusLabel}`)}
+                          </p>
+                        ) : (
+                          <p className="font-bold text-accent-700 dark:text-accent-300">Projected Maturity Estimate (Not Actual Balance)</p>
+                        )}
                         {eff.reason && <p className="text-error-700/90 dark:text-error-200">{eff.reason}</p>}
                       </div>
                       <div className="text-right text-secondary-600 dark:text-secondary-300 space-y-0.5">
-                        {eff.startAt && <p>Start: {formatRestrictionDate(eff.startAt)}</p>}
-                        {eff.endAt && <p>Auto-Unlock: {formatRestrictionDate(eff.endAt)}</p>}
+                        {eff.startAt && <p>Lock Start: {formatRestrictionDate(eff.startAt)}</p>}
+                        {(acc.projected_maturity_date || eff.endAt) && (
+                          <p>Maturity / Unlock: {formatRestrictionDate(acc.projected_maturity_date || eff.endAt)}</p>
+                        )}
+                        {isInvestmentAcc && acc.projected_maturity_balance != null && (
+                          <p className="font-bold text-accent-700 dark:text-accent-300">
+                            Projected Maturity Balance: {formatCurrency(Number(acc.projected_maturity_balance))} (Est.)
+                          </p>
+                        )}
                       </div>
                     </div>
                   );
@@ -173,7 +207,7 @@ export function AccountsPage() {
                             </div>
                             <div>
                               <p className="text-sm font-medium text-primary-900 dark:text-white">{tx.description}</p>
-                              <p className="text-xs text-secondary-500 dark:text-secondary-400">{tx.date}</p>
+                              <p className="text-xs text-secondary-500 dark:text-secondary-400">{formatTransactionDate(tx.date)}</p>
                             </div>
                           </div>
                           <span className={`text-sm font-bold ${tx.type === 'credit' ? 'text-success-600 dark:text-success-500' : 'text-primary-900 dark:text-white'}`}>

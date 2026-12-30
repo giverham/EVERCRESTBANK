@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
 import { useSupabaseData } from '../../hooks/useSupabaseData';
+import { useAuth } from '../../context/AuthContext';
 import type { Account, Transaction } from '../../types/banking';
 import { calculateAccountBalances } from '../../utils/calculations';
 import { Card } from '../../components/ui/Card';
@@ -10,6 +11,7 @@ import { motion } from 'framer-motion';
 
 export function AccountDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const { data: accounts } = useSupabaseData<Account>('accounts');
   const { data: transactions } = useSupabaseData<Transaction>('transactions');
 
@@ -34,8 +36,13 @@ export function AccountDetailsPage() {
                 <Badge variant="accent">{account.type}</Badge>
                 <Badge variant="neutral" className="bg-white/10 text-white border border-white/20">{account.currency}</Badge>
               </div>
-              <h1 className="font-serif text-3xl font-bold">{account.name}</h1>
+              <h1 className="font-serif text-3xl font-bold">
+                {account.is_joint && account.joint_account_name ? account.joint_account_name : account.name}
+              </h1>
               <p className="mt-2 text-white/80 font-mono">Account ending in {account.number.slice(-4)}</p>
+              {user?.memberSince && (
+                <p className="mt-1 text-xs text-white/75">Member Since {user.memberSince}</p>
+              )}
             </div>
             <div className="text-left md:text-right">
               <p className="text-sm text-secondary-200 mb-1">Available Balance</p>
@@ -44,7 +51,7 @@ export function AccountDetailsPage() {
           </div>
         </div>
 
-        <div className="p-8 border-b border-secondary-200 dark:border-secondary-800 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="p-8 border-b border-secondary-200 dark:border-secondary-800 grid grid-cols-1 md:grid-cols-4 gap-6">
           <div>
             <p className="text-sm text-secondary-500 dark:text-secondary-400 mb-1">Current Balance</p>
             <p className="text-xl font-bold text-primary-900 dark:text-white">{formatCurrency(current)}</p>
@@ -56,6 +63,10 @@ export function AccountDetailsPage() {
           <div>
             <p className="text-sm text-secondary-500 dark:text-secondary-400 mb-1">Routing Number</p>
             <p className="text-xl font-mono text-primary-900 dark:text-white">{account.routing}</p>
+          </div>
+          <div>
+            <p className="text-sm text-secondary-500 dark:text-secondary-400 mb-1">Member Since</p>
+            <p className="text-xl font-bold text-primary-900 dark:text-white">{user?.memberSince || '—'}</p>
           </div>
         </div>
         
@@ -71,7 +82,10 @@ export function AccountDetailsPage() {
         </div>
       </Card>
 
-      <h2 className="text-xl font-bold text-primary-900 dark:text-white mt-8 mb-4">Transaction History</h2>
+      <h2 className="text-xl font-bold text-primary-900 dark:text-white mt-8 mb-2">Transaction History</h2>
+      <p className="text-xs text-secondary-500 dark:text-secondary-400 mb-4">
+        Demonstration environment: balances, statements, and transaction records displayed are simulated.
+      </p>
       
       <Card className="overflow-hidden">
         {accountTxs.length > 0 ? (

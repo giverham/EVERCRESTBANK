@@ -116,9 +116,7 @@ export function CardsTab({ customerId }: { customerId: string }) {
     const isActive = rStatus === "active";
     const startAt = !isActive && restrictingCard.restriction_start_input
       ? new Date(restrictingCard.restriction_start_input).toISOString()
-      : !isActive
-        ? new Date().toISOString()
-        : null;
+      : null;
     const endAt = !isActive && restrictingCard.restriction_end_input
       ? new Date(restrictingCard.restriction_end_input).toISOString()
       : null;
@@ -242,7 +240,7 @@ export function CardsTab({ customerId }: { customerId: string }) {
               </select>
             </div>
             <div>
-              <label className="text-sm font-medium block mb-1">Start Date & Time (blank = immediate)</label>
+              <label className="text-sm font-medium block mb-1">Effective Start Date & Time (optional)</label>
               <input
                 type="datetime-local"
                 value={restrictingCard.restriction_start_input || ""}

@@ -16,6 +16,8 @@ export interface AuthUser {
   accountNumber?: string;
   routingNumber?: string;
   accountType?: string;
+  memberSince?: string;
+  status?: string;
 }
 
 export interface AuthState {

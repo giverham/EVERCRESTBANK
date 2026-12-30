@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, Eye, EyeOff, KeyRound, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { siteConfig } from '../../config/siteConfig';
 import { Input } from '../../components/ui/Input';
@@ -18,20 +18,21 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export function LoginPage() {
-  const { login, sendEmailOtp, verifyEmailOtp, isAuthenticated, user } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [authMode, setAuthMode] = useState<'password' | 'otp'>('password');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [error, setError] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('evercrest_login_error');
+      if (saved) {
+        sessionStorage.removeItem('evercrest_login_error');
+        return saved;
+      }
+    } catch {}
+    return '';
+  });
   const [loading, setLoading] = useState(false);
-
-  // OTP state
-  const [otpIdentifier, setOtpIdentifier] = useState('');
-  const [otpResolvedEmail, setOtpResolvedEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard';
 
@@ -51,7 +52,6 @@ export function LoginPage() {
 
   const onSubmit = async (data: FormData) => {
     setError('');
-    setInfo('');
     setLoading(true);
     const result = await login(data, 'customer');
     setLoading(false);
@@ -59,40 +59,6 @@ export function LoginPage() {
       navigate(from);
     } else {
       setError(result.error || 'Login failed. Please try again.');
-    }
-  };
-
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setInfo('');
-    setLoading(true);
-    const result = await sendEmailOtp(otpIdentifier);
-    setLoading(false);
-    if (result.success && result.email) {
-      setOtpResolvedEmail(result.email);
-      setOtpSent(true);
-      setInfo('Verification code sent! Check your email inbox.');
-    } else {
-      setError(result.error || 'Unable to send verification code.');
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setInfo('');
-    if (otpCode.trim().length < 6) {
-      setError('Please enter the verification code from your email.');
-      return;
-    }
-    setLoading(true);
-    const result = await verifyEmailOtp(otpResolvedEmail, otpCode, 'customer');
-    setLoading(false);
-    if (result.success) {
-      navigate(from);
-    } else {
-      setError(result.error || 'Invalid or expired verification code.');
     }
   };
 
@@ -137,33 +103,7 @@ export function LoginPage() {
           </div>
 
           <h2 className="font-serif text-3xl font-bold text-primary-900 dark:text-white mb-2">Customer Login</h2>
-          <p className="text-secondary-500 dark:text-secondary-400 mb-6">Sign in to your account securely.</p>
-
-          {/* Sign-In Mode Toggle */}
-          <div className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-secondary-200/60 dark:bg-secondary-900 border border-secondary-200 dark:border-secondary-800">
-            <button
-              type="button"
-              onClick={() => { setAuthMode('password'); setError(''); setInfo(''); }}
-              className={`py-2 px-3 rounded-lg text-sm font-semibold transition-all ${
-                authMode === 'password'
-                  ? 'bg-white dark:bg-primary-900 text-primary-900 dark:text-white shadow-sm'
-                  : 'text-secondary-600 dark:text-secondary-400 hover:text-primary-900 dark:hover:text-white'
-              }`}
-            >
-              Password
-            </button>
-            <button
-              type="button"
-              onClick={() => { setAuthMode('otp'); setError(''); setInfo(''); }}
-              className={`py-2 px-3 rounded-lg text-sm font-semibold transition-all ${
-                authMode === 'otp'
-                  ? 'bg-white dark:bg-primary-900 text-primary-900 dark:text-white shadow-sm'
-                  : 'text-secondary-600 dark:text-secondary-400 hover:text-primary-900 dark:hover:text-white'
-              }`}
-            >
-              Email Code (OTP)
-            </button>
-          </div>
+          <p className="text-secondary-500 dark:text-secondary-400 mb-8">Sign in with your email address or username.</p>
 
           {error && (
             <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-error-50 dark:bg-error-500/10 border border-error-200 dark:border-error-500/20">
@@ -172,17 +112,8 @@ export function LoginPage() {
             </div>
           )}
 
-          {info && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20">
-              <CheckCircle2 className="w-5 h-5 text-success-600 dark:text-success-400 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-success-700 dark:text-success-300">{info}</p>
-            </div>
-          )}
-
-          {authMode === 'password' ? (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <Input
-              key="pw-email"
               label="Email or Username"
               type="text"
               placeholder="Enter your email or username"
@@ -225,59 +156,6 @@ export function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'} <ArrowRight className="w-5 h-5" />
             </Button>
           </form>
-          ) : !otpSent ? (
-            <form onSubmit={handleSendOtp} className="space-y-5">
-              <Input
-                key="otp-email"
-                label="Email or Username"
-                type="text"
-                placeholder="Enter your email or username"
-                autoComplete="username"
-                icon={<Mail className="w-5 h-5" />}
-                value={otpIdentifier}
-                onChange={(e) => setOtpIdentifier(e.target.value)}
-              />
-              <p className="text-xs text-secondary-500 dark:text-secondary-400">
-                We will send a one-time verification code to the email address linked to your account.
-              </p>
-              <Button type="submit" size="lg" className="w-full" disabled={loading}>
-                {loading ? 'Sending code...' : 'Send Verification Code'} <ArrowRight className="w-5 h-5" />
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-5">
-              <Input
-                key="otp-code"
-                label="Verification Code (OTP)"
-                type="text"
-                placeholder="Enter verification code"
-                autoComplete="one-time-code"
-                icon={<KeyRound className="w-5 h-5" />}
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-              />
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={() => { setOtpSent(false); setOtpCode(''); setInfo(''); setError(''); }}
-                  className="text-secondary-500 hover:text-primary-900 dark:hover:text-white"
-                >
-                  ← Change email / username
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSendOtp}
-                  disabled={loading}
-                  className="text-accent-600 dark:text-accent-400 font-semibold hover:underline"
-                >
-                  Resend code
-                </button>
-              </div>
-              <Button type="submit" size="lg" className="w-full" disabled={loading}>
-                {loading ? 'Verifying...' : 'Verify & Sign In'} <ArrowRight className="w-5 h-5" />
-              </Button>
-            </form>
-          )}
 
           <p className="mt-6 text-center text-sm text-secondary-500 dark:text-secondary-400">
             Don't have an account?{' '}

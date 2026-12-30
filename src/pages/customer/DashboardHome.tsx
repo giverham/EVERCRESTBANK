@@ -8,8 +8,10 @@ import { Card, SectionHeading } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { formatCurrency, formatTransactionDate } from '../../utils/formatters';
 import { useSupabaseData } from '../../hooks/useSupabaseData';
+import { useAuth } from '../../context/AuthContext';
 import type { Account, Transaction } from '../../types/banking';
 import { calculateAccountBalances } from '../../utils/calculations';
+import { getEffectiveRestriction, formatRestrictionDate } from '../../utils/restrictions';
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -25,6 +27,7 @@ const quickActions = [
 
 export function DashboardHome() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { data: accounts } = useSupabaseData<Account>('accounts');
   const { data: transactions } = useSupabaseData<Transaction>('transactions');
   const [chartMetric, setChartMetric] = useState<'spending' | 'income' | 'transfers' | 'balance'>('spending');
@@ -130,18 +133,39 @@ export function DashboardHome() {
 
   return (
     <div className="space-y-8">
+      {user?.memberSince && (
+        <div className="flex items-center justify-end">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary-500 dark:text-secondary-400">
+            <Calendar className="w-3.5 h-3.5 text-accent-500" />
+            Member Since {user.memberSince}
+          </span>
+        </div>
+      )}
       {/* Account Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {accounts.map((acc, i) => {
+        {accounts.filter((acc) => !acc.is_hidden).map((acc, i) => {
           const { current, pending, available } = calculateAccountBalances(acc, transactions);
+          const eff = getEffectiveRestriction(acc);
+          const isInvestmentAcc = acc.type === 'Investment' || !!acc.is_investment;
           return (
             <motion.div key={acc.id} {...fadeUp} transition={{ ...fadeUp.transition, delay: i * 0.1 }}>
               <Card className="p-6 h-full border border-secondary-200 dark:border-secondary-800 relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-24 h-24 bg-accent-500/5 rounded-full blur-2xl group-hover:bg-accent-500/10 transition-colors" />
                 <div className="flex items-start justify-between mb-4 relative z-10">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-accent-600 dark:text-accent-400">{acc.type}</p>
-                    <h3 className="font-serif text-lg font-bold text-primary-900 dark:text-white mt-1">{acc.name}</h3>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-accent-600 dark:text-accent-400">{acc.type}</p>
+                      {acc.is_joint && <Badge variant="accent">Joint</Badge>}
+                      {eff.isRestricted && <Badge variant="error">{isInvestmentAcc ? 'LOCKED' : eff.statusLabel}</Badge>}
+                    </div>
+                    <h3 className="font-serif text-lg font-bold text-primary-900 dark:text-white mt-1">
+                      {acc.is_joint && acc.joint_account_name ? acc.joint_account_name : acc.name}
+                    </h3>
+                    {acc.is_joint && acc.joint_holder_name && (
+                      <p className="text-xs text-secondary-500 dark:text-secondary-400 mt-0.5">
+                        Joint Holders: {user ? `${user.firstName} ${user.lastName}` : 'Primary Holder'} &amp; {acc.joint_holder_name}
+                      </p>
+                    )}
                   </div>
                   <Badge variant="primary">{acc.currency}</Badge>
                 </div>
@@ -151,6 +175,22 @@ export function DashboardHome() {
                   <div className="flex justify-between"><span className="text-secondary-500 dark:text-secondary-400">Current</span><span className="font-semibold text-primary-900 dark:text-white">{formatCurrency(current)}</span></div>
                   <div className="flex justify-between"><span className="text-secondary-500 dark:text-secondary-400">Pending</span><span className="font-semibold text-primary-900 dark:text-white">{formatCurrency(pending)}</span></div>
                   <div className="flex justify-between"><span className="text-secondary-500 dark:text-secondary-400">Account</span><span className="font-mono text-xs text-primary-700 dark:text-primary-300">{acc.number}</span></div>
+                  {isInvestmentAcc && (acc.projected_maturity_balance != null || acc.projected_maturity_date || acc.restriction_end_at) && (
+                    <div className="mt-2 pt-2 border-t border-dashed border-secondary-200 dark:border-secondary-700 space-y-1 text-xs">
+                      {acc.projected_maturity_balance != null && (
+                        <div className="flex justify-between">
+                          <span className="text-accent-600 dark:text-accent-400">Projected Maturity</span>
+                          <span className="font-semibold text-accent-600 dark:text-accent-400">{formatCurrency(Number(acc.projected_maturity_balance))}</span>
+                        </div>
+                      )}
+                      {(acc.projected_maturity_date || acc.restriction_end_at) && (
+                        <div className="flex justify-between">
+                          <span className="text-secondary-500">Maturity Date</span>
+                          <span className="font-medium text-primary-900 dark:text-white">{formatRestrictionDate(acc.projected_maturity_date || acc.restriction_end_at)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="flex justify-between"><span className="text-secondary-500 dark:text-secondary-400">Routing</span><span className="font-mono text-xs text-primary-700 dark:text-primary-300">{acc.routing}</span></div>
                 </div>
               </Card>

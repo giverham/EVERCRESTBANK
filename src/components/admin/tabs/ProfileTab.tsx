@@ -30,13 +30,34 @@ export function ProfileTab({
     setSaving(true);
     setMessage(null);
     try {
+      const rawEmail = (formData.email || '').trim().toLowerCase();
+      const existingEmail = (customer.email || '').trim().toLowerCase();
+      const emailChanged = rawEmail.length > 0 && rawEmail !== existingEmail;
+      const rawUsername = (formData.username || '').trim().toLowerCase();
+      const existingUsername = (customer.username || '').trim().toLowerCase();
+      const usernameChanged = rawUsername !== existingUsername;
+
+      // Sync Auth email & username atomically FIRST so public.customers never partially desyncs from auth.users
+      if (emailChanged || usernameChanged) {
+        const { error: authSyncErr } = await supabase.rpc('admin_update_customer_credentials', {
+          p_customer_id: customer.id,
+          p_new_email: emailChanged ? rawEmail : null,
+          p_new_password: null,
+          p_new_username: rawUsername || null,
+          p_update_username: usernameChanged,
+          p_new_status: formData.status || 'Active',
+          p_two_factor: null,
+        });
+        if (authSyncErr) throw authSyncErr;
+      }
+
       const updateData = {
         first_name: formData.first_name,
         last_name: formData.last_name,
-        username: formData.username ? formData.username.trim().toLowerCase() : null,
-        email: formData.email,
+        username: rawUsername || null,
+        email: emailChanged ? rawEmail : existingEmail,
         phone: formData.phone,
-        date_of_birth: formData.date_of_birth,
+        date_of_birth: formData.date_of_birth || null,
         address: formData.address,
         occupation: formData.occupation,
         nationality: formData.nationality,
@@ -47,9 +68,9 @@ export function ProfileTab({
         account_type: formData.account_type,
         status: formData.status || "Active",
         verification_status: formData.verification_status,
-        signature_url: formData.signature_url,
-        stamp_url: formData.stamp_url,
-        avatar: formData.avatar
+        signature_url: formData.signature_url || null,
+        stamp_url: formData.stamp_url || null,
+        avatar: formData.avatar || null
       };
 
       const { error } = await supabase
@@ -59,10 +80,9 @@ export function ProfileTab({
 
       if (error) throw error;
 
-      const emailChanged = formData.email !== customer.email;
       setMessage({
         text: emailChanged
-          ? "Profile updated in database. Note: updating the Supabase Auth login email requires the Supabase Dashboard or a server-side admin endpoint."
+          ? "Profile and Supabase Auth login email updated and synchronized."
           : "Profile details successfully updated and synchronized.",
         type: 'success'
       });
