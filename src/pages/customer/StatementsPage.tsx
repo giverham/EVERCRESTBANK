@@ -136,7 +136,9 @@ export function StatementsPage() {
 
     const selectedAccId = selectedAccount === 'all' ? accounts[0]?.id : selectedAccount;
     const account = accounts.find(a => a.id === selectedAccId) || accounts[0];
-    const workingBalance = Number(account?.current_balance || 0);
+    const workingBalance = selectedAccount === 'all'
+      ? accounts.reduce((sum, a) => sum + (Number(a.current_balance) || 0), 0)
+      : Number(account?.current_balance || 0);
 
     const filtered = transactions.filter(tx => {
       if (selectedAccount !== 'all' && tx.account_id !== selectedAccId) return false;

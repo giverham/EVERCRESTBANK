@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, Moon, Sun, KeyRound, Clock, Activity, Check, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Moon, Sun, KeyRound, Clock, Activity, Fingerprint } from 'lucide-react';
 import { Card, SectionHeading } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabaseCustomer as supabase } from '../../lib/supabase';
@@ -40,10 +39,9 @@ export function SettingsPage() {
   const { theme, toggleMode } = useTheme();
   const { user } = useAuth();
   const [customerData, setCustomerData] = useState<any>(null);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwSaving, setPwSaving] = useState(false);
-  const [pwMessage, setPwMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [emailAlerts, setEmailAlerts] = useState(() => localStorage.getItem('emailAlerts') !== 'false');
+  const [smsAlerts, setSmsAlerts] = useState(() => localStorage.getItem('smsAlerts') === 'true');
+  const [txAlerts, setTxAlerts] = useState(() => localStorage.getItem('txAlerts') !== 'false');
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -55,29 +53,6 @@ export function SettingsPage() {
     };
     fetchProfile();
   }, [user]);
-
-  const handlePasswordUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwMessage(null);
-    if (newPassword.length < 8) {
-      setPwMessage({ text: 'Password must be at least 8 characters.', type: 'error' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwMessage({ text: 'Passwords do not match.', type: 'error' });
-      return;
-    }
-    setPwSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      setPwMessage({ text: error.message, type: 'error' });
-    } else {
-      setPwMessage({ text: 'Password updated successfully.', type: 'success' });
-      setNewPassword('');
-      setConfirmPassword('');
-    }
-    setPwSaving(false);
-  };
 
   return (
     <div className="space-y-8">
@@ -139,64 +114,6 @@ export function SettingsPage() {
         </Card>
       </motion.div>
 
-
-      {/* Password Management */}
-      <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }}>
-        <Card className="p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-accent-100 dark:bg-accent-900/40 flex items-center justify-center">
-              <KeyRound className="w-5 h-5 text-accent-700 dark:text-accent-300" />
-            </div>
-            <div>
-              <h3 className="font-serif text-lg font-bold text-primary-900 dark:text-white">Password Management</h3>
-              <p className="text-xs text-secondary-500 dark:text-secondary-400">Update your account login password</p>
-            </div>
-          </div>
-
-          {pwMessage && (
-            <div className={`mb-4 p-3 rounded-xl border text-sm flex items-center gap-2 ${
-              pwMessage.type === 'success'
-                ? 'bg-success-500/10 border-success-500/30 text-success-600 dark:text-success-300'
-                : 'bg-error-500/10 border-error-500/30 text-error-600 dark:text-error-300'
-            }`}>
-              {pwMessage.type === 'success' ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-              {pwMessage.text}
-            </div>
-          )}
-
-          <form onSubmit={handlePasswordUpdate} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-secondary-600 dark:text-secondary-400 block mb-1">New Password</label>
-              <input
-                type="password"
-                minLength={8}
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="input-premium"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-secondary-600 dark:text-secondary-400 block mb-1">Confirm New Password</label>
-              <input
-                type="password"
-                minLength={8}
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                className="input-premium"
-              />
-            </div>
-            <div className="sm:col-span-2 flex justify-end">
-              <Button type="submit" variant="primary" size="sm" disabled={pwSaving}>
-                {pwSaving ? 'Updating...' : 'Update Password'}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </motion.div>
 
       {/* Theme */}
       <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.2 }}>

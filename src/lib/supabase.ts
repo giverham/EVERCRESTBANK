@@ -23,9 +23,9 @@ export const supabaseAdmin = createClient(supabaseUrl, supabaseAnonKey || 'place
 // Default client for backwards compatibility
 export const supabase = supabaseCustomer;
 
-// Ephemeral non-persisting client for admin-initiated customer registration without overwriting admin session
+// Ephemeral non-persisting client for admin-initiated customer registration without overwriting the admin session
 export function createEphemeralSupabaseClient() {
-  return createClient(supabaseUrl, supabaseAnonKey, {
+  return createClient(supabaseUrl, supabaseAnonKey || 'placeholder-key', {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

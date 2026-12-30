@@ -4,7 +4,6 @@ import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { Plus, Check, Loader2 } from "lucide-react";
 import { formatCurrency, formatTransactionDate } from "../../../utils/formatters";
-import { recordAdminAudit } from "../../../utils/auditLog";
 
 export function TransactionsTab({ customerId }: { customerId: string }) {
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -90,11 +89,6 @@ export function TransactionsTab({ customerId }: { customerId: string }) {
           `Your transaction of $${payload.amount} at ${payload.merchant || payload.description} was adjusted.`,
           "info"
         );
-        await recordAdminAudit('update_transaction', 'transaction', payload.id, {
-          amount: payload.amount,
-          type: payload.type,
-          description: payload.description,
-        });
         setEditingTx(null);
         fetchData();
       } else {

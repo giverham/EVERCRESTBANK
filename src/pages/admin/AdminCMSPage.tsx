@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Save, Database, Type, Image, Phone, Navigation, Settings2, Check, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { siteConfig } from '../../config/siteConfig';
 import { useWebsite } from '../../context/WebsiteContext';
 
 const fadeUp = {
@@ -65,7 +66,6 @@ export function AdminCMSPage() {
           ctaPrimary: heroCta,
         }),
       ]);
-
       if (settingsOk && cmsOk) {
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
@@ -87,18 +87,17 @@ export function AdminCMSPage() {
             <Database className="w-7 h-7 text-accent-500" />
             <h1 className="text-3xl font-serif font-bold text-primary-900 dark:text-white">Website CMS</h1>
           </div>
-          <p className="text-secondary-500 dark:text-secondary-400">Manage all public-facing website content.</p>
+          <p className="text-secondary-500 dark:text-secondary-400">Manage all public-facing website content (synced live with Supabase).</p>
         </div>
         <Button variant="accent" onClick={handleSave} disabled={saving}>
-          {saved ? <><Check className="w-4 h-4" /> Saved!</> : saving ? 'Saving...' : <><Save className="w-4 h-4" /> Save Changes</>}
+          {saving ? 'Saving...' : saved ? <><Check className="w-4 h-4" /> Saved!</> : <><Save className="w-4 h-4" /> Save Changes</>}
         </Button>
       </motion.div>
 
       {saveError && (
-        <Card className="p-4 border border-error-500/30 bg-error-500/10 text-error-600 dark:text-error-300 text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          {saveError}
-        </Card>
+        <div className="p-3 rounded-xl bg-error-500/10 border border-error-500/20 text-error-600 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" /> {saveError}
+        </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -139,7 +138,7 @@ export function AdminCMSPage() {
               <h3 className="text-lg font-bold text-primary-900 dark:text-white">Navigation Menu</h3>
             </div>
             <div className="space-y-2">
-              {settings.navigation.map((nav, i) => (
+              {siteConfig.navigation.map((nav, i) => (
                 <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-secondary-50 dark:bg-secondary-800/50">
                   <Type className="w-4 h-4 text-secondary-400" />
                   <span className="text-sm font-medium text-secondary-700 dark:text-secondary-300 flex-1">{nav.label}</span>
@@ -172,7 +171,7 @@ export function AdminCMSPage() {
         <Card className="p-6">
           <h3 className="text-lg font-bold text-primary-900 dark:text-white mb-4">Footer Navigation Sections</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {Object.entries(settings.footerNavigation).map(([key, items]) => (
+            {Object.entries(siteConfig.footerNavigation).map(([key, items]) => (
               <div key={key} className="p-4 rounded-xl bg-secondary-50 dark:bg-secondary-800/50">
                 <p className="text-xs font-bold uppercase tracking-wider text-accent-600 dark:text-accent-400 mb-2">{key}</p>
                 <ul className="space-y-1">

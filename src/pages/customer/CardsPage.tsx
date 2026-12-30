@@ -5,6 +5,7 @@ import { Card, SectionHeading } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { formatCurrency } from '../../utils/formatters';
+import { getEffectiveRestriction, formatRestrictionDate } from '../../utils/restrictions';
 import type { CardInfo } from '../../types/banking';
 import { useSupabaseData } from '../../hooks/useSupabaseData';
 import { supabaseCustomer as supabase } from '../../lib/supabase';
@@ -34,8 +35,13 @@ export function CardsPage() {
   }, [dbCards]);
 
   const toggleFreeze = async (id: string) => {
-    const card = cards.find(c => c.id === id);
+    const card = cards.find(c => c.id === id) as any;
     if (!card) return;
+    const eff = getEffectiveRestriction(card);
+    if (eff.isRestricted && ['locked', 'restricted'].includes((card.status || '').toLowerCase())) {
+      alert(`This card is ${eff.statusLabel} by an administrator.${eff.reason ? `\nNotice: ${eff.reason}` : ''}${eff.endAt ? `\nAuto-unlock: ${formatRestrictionDate(eff.endAt)}` : ''}`);
+      return;
+    }
     const newStatus = card.status === 'active' ? 'frozen' : 'active';
     
     // Update local state optimistically
@@ -57,7 +63,8 @@ export function CardsPage() {
           const limit = card.limit || card.card_limit || 0;
           const spent = card.spent || 0;
           const available = limit - spent;
-          const isFrozen = card.status === 'frozen';
+          const eff = getEffectiveRestriction(card as any);
+          const isFrozen = eff.isRestricted;
           return (
             <motion.div key={card.id} {...fadeUp} transition={{ ...fadeUp.transition, delay: i * 0.1 }}>
               <div className="space-y-4">
@@ -101,8 +108,9 @@ export function CardsPage() {
                     </div>
                   </div>
                   {isFrozen && (
-                    <div className="absolute inset-0 rounded-2xl flex items-center justify-center bg-primary-950/40 backdrop-blur-sm">
-                      <div className="flex items-center gap-2 text-white font-semibold"><Snowflake className="w-6 h-6" /> Card Frozen</div>
+                    <div className="absolute inset-0 rounded-2xl flex flex-col items-center justify-center bg-primary-950/60 backdrop-blur-sm text-center p-4">
+                      <div className="flex items-center gap-2 text-white font-semibold"><Snowflake className="w-6 h-6" /> Card {eff.statusLabel}</div>
+                      {eff.endAt && <p className="text-xs text-white/80 mt-1">Auto-unlock: {formatRestrictionDate(eff.endAt)}</p>}
                     </div>
                   )}
                 </div>
@@ -110,9 +118,18 @@ export function CardsPage() {
                 {/* Card Details & Actions */}
                 <Card className="p-5">
                   <div className="flex items-center justify-between mb-4">
-                    <Badge variant={isFrozen ? 'warning' : 'success'}>{card.status}</Badge>
+                    <Badge variant={eff.isRestricted ? 'error' : eff.isScheduled ? 'warning' : 'success'}>
+                      {eff.isRestricted || eff.isScheduled ? eff.statusLabel : 'Active'}
+                    </Badge>
                     <Badge variant="accent">{card.variant.toUpperCase()}</Badge>
                   </div>
+                  {(eff.isRestricted || eff.isScheduled) && (
+                    <div className="mb-4 p-3 rounded-xl bg-error-500/10 border border-error-500/20 text-xs space-y-0.5">
+                      {eff.reason && <p className="font-semibold text-error-700 dark:text-error-300">{eff.reason}</p>}
+                      {eff.startAt && <p className="text-secondary-600 dark:text-secondary-300">Start: {formatRestrictionDate(eff.startAt)}</p>}
+                      {eff.endAt && <p className="text-secondary-600 dark:text-secondary-300">Auto-Unlock: {formatRestrictionDate(eff.endAt)}</p>}
+                    </div>
+                  )}
 
                   {card.type === 'Credit' && (
                     <div className="space-y-2 mb-4">

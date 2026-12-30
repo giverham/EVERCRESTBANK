@@ -6,6 +6,7 @@ import { Card, SectionHeading } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { formatCurrency } from '../../utils/formatters';
+import { getEffectiveRestriction, formatRestrictionDate } from '../../utils/restrictions';
 import type { Account, Transaction } from '../../types/banking';
 import { useSupabaseData } from '../../hooks/useSupabaseData';
 import { calculateAccountBalances } from '../../utils/calculations';
@@ -80,21 +81,16 @@ export function AccountsPage() {
                         {acc.is_investment && (
                           <Badge variant="primary" className="bg-blue-500/20 text-blue-300 border border-blue-500/30">📈 Investment</Badge>
                         )}
-                        {acc.status === 'Locked' && (
-                          <Badge variant="error" className="bg-red-500/20 text-red-300 border border-red-500/30">🔒 Locked</Badge>
-                        )}
-                        {acc.status === 'Frozen' && (
-                          <Badge variant="error" className="bg-blue-400/20 text-blue-300 border border-blue-400/30">❄ Frozen</Badge>
-                        )}
-                        {acc.status === 'Restricted' && (
-                          <Badge variant="error" className="bg-orange-500/20 text-orange-300 border border-orange-500/30">⚠ Restricted</Badge>
-                        )}
-                        {acc.status === 'Dormant' && (
-                          <Badge variant="neutral" className="bg-gray-500/20 text-gray-300 border border-gray-500/30">💤 Dormant</Badge>
-                        )}
-                        {acc.status === 'Under Review' && (
-                          <Badge variant="warning" className="bg-purple-500/20 text-purple-300 border border-purple-500/30">🔍 Under Review</Badge>
-                        )}
+                        {(() => {
+                          const eff = getEffectiveRestriction(acc);
+                          if (eff.isRestricted) {
+                            return <Badge variant="error" className="bg-red-500/20 text-red-200 border border-red-400/40">🔒 {eff.statusLabel}</Badge>;
+                          }
+                          if (eff.isScheduled) {
+                            return <Badge variant="warning" className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/40">🕒 {eff.statusLabel}</Badge>;
+                          }
+                          return null;
+                        })()}
                       </div>
                       <h3 className="font-serif text-xl font-bold">{acc.name}</h3>
                     </div>
@@ -118,6 +114,25 @@ export function AccountsPage() {
                     </div>
                   </div>
                 </div>
+
+                {(() => {
+                  const eff = getEffectiveRestriction(acc);
+                  if (!eff.isRestricted && !eff.isScheduled) return null;
+                  return (
+                    <div className="px-6 py-3 bg-error-500/10 border-b border-error-500/20 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-error-700 dark:text-error-300">
+                          {eff.isScheduled ? `Scheduled Restriction: ${eff.statusLabel}` : `Account ${eff.statusLabel}`}
+                        </p>
+                        {eff.reason && <p className="text-error-700/90 dark:text-error-200">{eff.reason}</p>}
+                      </div>
+                      <div className="text-right text-secondary-600 dark:text-secondary-300 space-y-0.5">
+                        {eff.startAt && <p>Start: {formatRestrictionDate(eff.startAt)}</p>}
+                        {eff.endAt && <p>Auto-Unlock: {formatRestrictionDate(eff.endAt)}</p>}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
                   {/* Account Details */}

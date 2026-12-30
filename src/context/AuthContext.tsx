@@ -24,7 +24,7 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
       .from('admins')
       .select('*')
       .eq('id', authUser.id)
-      .single();
+      .maybeSingle();
 
     if (adminData) {
       const adminInitials = `${adminData.first_name?.[0] || 'A'}${adminData.last_name?.[0] || ''}`.toUpperCase();
@@ -44,7 +44,7 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
       .from('customers')
       .select('*')
       .eq('id', authUser.id)
-      .single();
+      .maybeSingle();
 
     if (customerData) {
       // Fetch primary account info for the header
@@ -164,8 +164,20 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
     async (credentials: LoginCredentials, role: UserRole): Promise<{ success: boolean; error?: string }> => {
       setIsLoading(true);
       try {
+        let loginEmail = credentials.email.trim();
+        if (!loginEmail.includes('@')) {
+          const { data: resolvedEmail, error: lookupError } = await supabaseClient.rpc(
+            'get_email_by_username',
+            { p_username: loginEmail.toLowerCase() }
+          );
+          if (lookupError || !resolvedEmail) {
+            return { success: false, error: 'Invalid username or password.' };
+          }
+          loginEmail = String(resolvedEmail);
+        }
+
         const { data, error } = await supabaseClient.auth.signInWithPassword({
-          email: credentials.email,
+          email: loginEmail,
           password: credentials.password,
         });
 
@@ -204,6 +216,80 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
     []
   );
 
+  const sendEmailOtp = useCallback(
+    async (identifier: string): Promise<{ success: boolean; email?: string; error?: string }> => {
+      try {
+        let loginEmail = identifier.trim();
+        if (!loginEmail) {
+          return { success: false, error: 'Please enter your email or username.' };
+        }
+        if (!loginEmail.includes('@')) {
+          const { data: resolvedEmail, error: lookupError } = await supabaseClient.rpc(
+            'get_email_by_username',
+            { p_username: loginEmail.toLowerCase() }
+          );
+          if (lookupError || !resolvedEmail) {
+            return { success: false, error: 'No account found with that username.' };
+          }
+          loginEmail = String(resolvedEmail);
+        }
+
+        const { error } = await supabaseClient.auth.signInWithOtp({
+          email: loginEmail,
+          options: { shouldCreateUser: false },
+        });
+        if (error) {
+          return { success: false, error: error.message || 'Unable to send verification code.' };
+        }
+        return { success: true, email: loginEmail };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Unable to send verification code.' };
+      }
+    },
+    []
+  );
+
+  const verifyEmailOtp = useCallback(
+    async (email: string, otpToken: string, role: UserRole): Promise<{ success: boolean; error?: string }> => {
+      setIsLoading(true);
+      try {
+        const { data, error } = await supabaseClient.auth.verifyOtp({
+          email: email.trim(),
+          token: otpToken.trim(),
+          type: 'email',
+        });
+
+        if (error) {
+          return { success: false, error: error.message || 'Invalid or expired verification code.' };
+        }
+
+        if (data.session && data.user) {
+          const profile = await fetchUserProfile(data.user);
+          if (!profile) {
+            await supabaseClient.auth.signOut();
+            return { success: false, error: 'User profile not found.' };
+          }
+          if (profile.role !== role) {
+            await supabaseClient.auth.signOut();
+            return {
+              success: false,
+              error: `This account does not have ${role} access. Please use the correct login portal.`,
+            };
+          }
+          setUser(profile);
+          setToken(data.session.access_token);
+          return { success: true };
+        }
+        return { success: false, error: 'Verification failed. Please try again.' };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Verification failed.' };
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    []
+  );
+
   const logout = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -223,6 +309,8 @@ export function AuthProvider({ children, supabaseClient }: { children: ReactNode
         isAuthenticated: !!user,
         isLoading,
         login,
+        sendEmailOtp,
+        verifyEmailOtp,
         logout,
         supabaseClient,
       }}

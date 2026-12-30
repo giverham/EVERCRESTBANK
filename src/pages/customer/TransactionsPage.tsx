@@ -11,6 +11,7 @@ import { supabaseCustomer as supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { calculateAccountBalances } from '../../utils/calculations';
+import { getEffectiveRestriction, formatRestrictionDate } from '../../utils/restrictions';
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -108,21 +109,13 @@ export function TransactionsPage() {
       );
     }
 
-    if (fromAcc.status && fromAcc.status !== 'Active') {
+    const restriction = getEffectiveRestriction(fromAcc);
+    if (restriction.isRestricted) {
       setTransferring(false);
-      let statusMsg = `This account is currently ${fromAcc.status}. Outgoing transactions are suspended.`;
-      if (fromAcc.status === 'Locked') {
-        statusMsg = "This account is locked. Withdrawals or transfers are currently disabled.";
-      } else if (fromAcc.status === 'Frozen') {
-        statusMsg = "This account is frozen. All outgoing transactions have been suspended.";
-      } else if (fromAcc.status === 'Dormant') {
-        statusMsg = "This account is dormant. Please contact support to reactivate your account.";
-      } else if (fromAcc.status === 'Under Review') {
-        statusMsg = "This account is under review. Outgoing transfers are restricted.";
-      } else if (fromAcc.status === 'Restricted') {
-        statusMsg = "Transfer restriction is active on this account.";
-      }
-      return alert(statusMsg);
+      const parts = [`This account is currently ${restriction.statusLabel}. Outgoing transfers are disabled.`];
+      if (restriction.reason) parts.push(`Notice: ${restriction.reason}`);
+      if (restriction.endAt) parts.push(`Scheduled unlock: ${formatRestrictionDate(restriction.endAt)}`);
+      return alert(parts.join('\n'));
     }
 
     // Calculate the precise derived available balance of source account

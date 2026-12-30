@@ -4,7 +4,6 @@ import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { Check } from "lucide-react";
 import { ImageUploader } from "../ImageUploader";
-import { recordAdminAudit } from "../../../utils/auditLog";
 
 export function ProfileTab({
   customer,
@@ -34,16 +33,23 @@ export function ProfileTab({
       const updateData = {
         first_name: formData.first_name,
         last_name: formData.last_name,
+        username: formData.username ? formData.username.trim().toLowerCase() : null,
         email: formData.email,
-        phone: formData.phone || null,
-        date_of_birth: formData.date_of_birth || null,
-        address: formData.address || null,
-        occupation: formData.occupation || null,
-        customer_id: formData.customer_id || null,
-        member_since: formData.member_since || null,
-        status: formData.status || 'Active',
-        verification_status: formData.verification_status || 'Verified',
-        avatar: formData.avatar || null,
+        phone: formData.phone,
+        date_of_birth: formData.date_of_birth,
+        address: formData.address,
+        occupation: formData.occupation,
+        nationality: formData.nationality,
+        employer: formData.employer,
+        id_number: formData.id_number,
+        customer_id: formData.customer_id,
+        member_since: formData.member_since,
+        account_type: formData.account_type,
+        status: formData.status || "Active",
+        verification_status: formData.verification_status,
+        signature_url: formData.signature_url,
+        stamp_url: formData.stamp_url,
+        avatar: formData.avatar
       };
 
       const { error } = await supabase
@@ -53,16 +59,13 @@ export function ProfileTab({
 
       if (error) throw error;
 
-      if (formData.email !== customer.email) {
-        try {
-          await supabase.auth.admin.updateUserById(customer.id, { email: formData.email });
-        } catch (authErr) {
-          console.warn("Direct Auth sync skipped/bypassed");
-        }
-      }
-
-      setMessage({ text: "Profile details successfully updated and synchronized.", type: 'success' });
-      await recordAdminAudit('update_customer_profile', 'customer', customer.id, { email: formData.email });
+      const emailChanged = formData.email !== customer.email;
+      setMessage({
+        text: emailChanged
+          ? "Profile updated in database. Note: updating the Supabase Auth login email requires the Supabase Dashboard or a server-side admin endpoint."
+          : "Profile details successfully updated and synchronized.",
+        type: 'success'
+      });
       onUpdate();
     } catch (err: any) {
       setMessage({ text: "Error: " + err.message, type: 'error' });
@@ -142,6 +145,19 @@ export function ProfileTab({
                   type="text"
                   name="last_name"
                   value={formData.last_name || ""}
+                  onChange={handleChange}
+                  className="input-premium"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-secondary-700 dark:text-secondary-300 mb-1">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  name="username"
+                  placeholder="e.g. riverrees"
+                  value={formData.username || ""}
                   onChange={handleChange}
                   className="input-premium"
                 />
@@ -292,6 +308,7 @@ export function ProfileTab({
                   <option value="Active">Active</option>
                   <option value="Pending">Pending</option>
                   <option value="Suspended">Suspended</option>
+                  <option value="Locked">Locked</option>
                 </select>
               </div>
               <div>

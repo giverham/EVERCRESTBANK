@@ -35,10 +35,10 @@ const iconMap: Record<string, any> = {
 export function AdminDashboardHome() {
   const [widgets, setWidgets] = useState<Widget[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editList, setEditList] = useState<Widget[]>([]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchWidgets = async () => {
     setLoading(true);
@@ -55,7 +55,7 @@ export function AdminDashboardHome() {
         supabase.from('customers').select('*', { count: 'exact', head: true }),
         supabase.from('accounts').select('current_balance'),
         supabase.from('cards').select('*', { count: 'exact', head: true }),
-        supabase.from('transactions').select('amount, type, status'),
+        supabase.from('transactions').select('type, amount, status'),
       ]);
 
       if (widgetErr) throw widgetErr;
@@ -97,7 +97,7 @@ export function AdminDashboardHome() {
       });
 
       setWidgets(calculated);
-      setEditList(widgetRows);
+      setEditList(widgetRows); // edit raw database configuration values
     } catch (err: any) {
       console.error('Failed to load admin dashboard metrics:', err);
       setError(err?.message || 'Unable to load live metrics from Supabase.');
